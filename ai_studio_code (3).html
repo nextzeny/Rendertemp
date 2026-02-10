@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto-Typography Engine</title>
+
+    <!-- Google Fonts are linked directly here -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@700&display=swap" rel="stylesheet">
+    
+    <!-- GSAP Animation Library is linked directly here -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.5/gsap.min.js"></script>
+
+    <!-- ALL STYLES ARE EMBEDDED HERE TO PREVENT BROKEN LINKS -->
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #1a1a1a;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        #animation-wrapper {
+            /* This makes the container scale down to fit the phone screen for preview */
+            width: 100%;
+            max-width: 400px; /* Adjust this value as needed for your screen */
+            aspect-ratio: 9 / 16; /* Maintain Instagram Reel aspect ratio */
+            border: 2px solid #555;
+            margin-bottom: 20px;
+        }
+
+        #animation-container {
+            /* This is the actual rendering canvas, at full resolution */
+            width: 1080px;
+            height: 1920px;
+            background-color: #F1EEEA;
+            position: relative;
+            overflow: hidden;
+            /* Scale it down to fit the wrapper for preview */
+            transform-origin: top left;
+            transform: scale(calc(1 / (1080 / 100%))); /* CSS magic to scale it */
+        }
+
+        #animation-container::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJub2lzZSI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuOCIgbnVtT2N0YXZlcz0iMyIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPjxmZUNvbXBvbmVudFRyYW5zZmVyPjxmZUZ1bmNSIHR5cGU9ImRpc2NyZXRlIiB0YWJsZVZhbHVlcz0iMCAwLjIgMC40IDAuNiAwLjggMSIvPjwvZmZDb21wb25lbnRUcmFuc2Zlcj48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZhtPSIxMDAlIiBmaWx0ZXI9InVybCgjam5vaXNlKSIgb3BhY2l0eT0iMC4wNyIvPjwvc3ZnPg==');
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+            max-width: 400px;
+        }
+        button, a {
+            padding: 15px 20px;
+            font-size: 18px;
+            font-family: 'Poppins', sans-serif;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        #start { background-color: #4CAF50; color: white; }
+        #stop { background-color: #f44336; color: white; }
+        #download {
+            display: none;
+            background-color: #008CBA;
+            color: white;
+            text-decoration: none;
+        }
+
+        /* ======================================= */
+        /* === CREATIVE CODE SNIPPET (CSS) GOES HERE === */
+        /* ======================================= */
+
+    </style>
+</head>
+<body>
+
+    <h1>Auto-Typography Engine</h1>
+    
+    <!-- This wrapper makes the preview responsive on your phone -->
+    <div id="animation-wrapper">
+        <div id="animation-container">
+            <!-- Text elements will be dynamically created here -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="start">▶️ Play & Record</button>
+        <button id="stop">⏹️ Stop Recording</button>
+        <a id="download">⬇️ Download Video</a>
+    </div>
+    
+    <audio id="voiceover" style="display:none;"></audio>
+
+    <!-- ALL JAVASCRIPT IS EMBEDDED HERE TO PREVENT BROKEN LINKS -->
+    <script>
+        // --- MASTER RECORDER LOGIC (Don't change this section) ---
+        const startBtn = document.getElementById('start');
+        const stopBtn = document.getElementById('stop');
+        const downloadLink = document.getElementById('download');
+        const animationContainer = document.getElementById('animation-container');
+        const voiceover = document.getElementById('voiceover');
+
+        let mediaRecorder;
+        let recordedChunks = [];
+
+        // Function to capture the current frame
+        async function captureFrame(ctx, canvas, video) {
+            const data = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">
+                            <foreignObject width="100%" height="100%">
+                                <div xmlns="http://www.w3.org/1999/xhtml">
+                                    <style>${document.querySelector("style").innerHTML}</style>
+                                    ${video.innerHTML}
+                                </div>
+                            </foreignObject>
+                        </svg>`;
+            const img = new Image();
+            const svgBlob = new Blob([data], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            
+            return new Promise((resolve) => {
+                img.onload = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0);
+                    URL.revokeObjectURL(url);
+                    resolve();
+                };
+                img.src = url;
+            });
+        }
+
+        async function startRecording() {
+            try {
+                if (!voiceover.src || voiceover.src === "") {
+                    alert("Error: Voiceover audio file not found. Please provide the audio file link.");
+                    return;
+                }
+                
+                startBtn.disabled = true;
+                startBtn.textContent = "Recording...";
+                recordedChunks = [];
+                downloadLink.style.display = 'none';
+                downloadLink.removeAttribute('href');
+
+                const stream = animationContainer.captureStream(30); // 30 FPS
+                const audioStream = await getAudioStream();
+                if (!audioStream) return;
+
+                const combinedStream = new MediaStream([...stream.getTracks(), ...audioStream.getTracks()]);
+                
+                mediaRecorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm' });
+
+                mediaRecorder.ondataavailable = event => {
+                    if (event.data.size > 0) recordedChunks.push(event.data);
+                };
+
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    downloadLink.href = url;
+                    downloadLink.download = 'typography_reel.mp4';
+                    downloadLink.style.display = 'block';
+                    alert("Recording complete! Click 'Download Video'.");
+                    startBtn.disabled = false;
+                    startBtn.textContent = "▶️ Play & Record";
+                };
+
+                mediaRecorder.start();
+                voiceover.play();
+                playAnimation(); // Trigger the GSAP animation timeline
+
+            } catch (err) {
+                console.error("Recording Error:", err);
+                alert("An error occurred during recording setup. Please check console for details.");
+                startBtn.disabled = false;
+                startBtn.textContent = "▶️ Play & Record";
+            }
+        }
+
+        async function getAudioStream() {
+            try {
+                // This captures audio directly from the <audio> element
+                const audioCtx = new AudioContext();
+                const source = audioCtx.createMediaElementSource(voiceover);
+                const dest = audioCtx.createMediaStreamDestination();
+                source.connect(dest);
+                return dest.stream;
+            } catch (e) {
+                alert("Audio context error: " + e);
+                return null;
+            }
+        }
+
+        startBtn.addEventListener('click', startRecording);
+        stopBtn.addEventListener('click', () => {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                voiceover.pause();
+                voiceover.currentTime = 0;
+            }
+        });
+
+        // ===============================================
+        // === CREATIVE CODE SNIPPET (JS) GOES HERE ===
+        // ===============================================
+        function playAnimation() {
+            // This is a placeholder function.
+            // I will provide the real GSAP animation code here later.
+            const placeholder = document.createElement('div');
+            placeholder.innerText = 'Ready for Creative Code...';
+            placeholder.style.cssText = `
+                font-size: 80px;
+                color: #888;
+                text-align: center;
+                padding-top: 800px;
+            `;
+            animationContainer.innerHTML = '';
+            animationContainer.appendChild(placeholder);
+        }
+
+    </script>
+</body>
+</html>
